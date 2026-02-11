@@ -1,0 +1,658 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anatomía II - Repaso Inteligente</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #ecfdf5; /* Verde menta muy suave */
+            user-select: none;
+        }
+        
+        .card-container {
+            position: relative;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+
+        .card-face {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: opacity 0.2s ease-in-out, transform 0.1s;
+            backface-visibility: hidden;
+        }
+
+        /* Estado: Pregunta Visible */
+        .card-front {
+            background-color: white;
+            color: #1f2937;
+            border: 2px solid #e5e7eb;
+            z-index: 2;
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Estado: Respuesta Visible */
+        .card-back {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            color: white;
+            z-index: 1;
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.98);
+        }
+
+        /* CLASE ACTIVADA: Cuando se muestra la respuesta */
+        .show-answer .card-front {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .show-answer .card-back {
+            opacity: 1;
+            z-index: 3;
+            pointer-events: auto;
+            transform: scale(1);
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(4px);
+            border: 1px solid #d1fae5;
+        }
+        
+        /* Estilos para los botones IA */
+        .btn-ai {
+            transition: all 0.2s;
+        }
+        .btn-ai:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Header con Estadísticas -->
+    <header class="w-full max-w-2xl mb-4 px-2">
+        <div class="flex justify-between items-end mb-3">
+            <div>
+                <h1 class="text-2xl font-bold text-green-900">Anatomía II</h1>
+                <p class="text-xs font-semibold text-green-600 uppercase tracking-wide">Repaso Espaciado (Aleatorio)</p>
+            </div>
+            <button onclick="resetProgress()" class="text-xs text-red-400 hover:text-red-600 underline">Reiniciar progreso</button>
+        </div>
+        
+        <!-- Panel de Puntaje -->
+        <div class="grid grid-cols-3 gap-2 text-center text-xs sm:text-sm">
+            <div class="stat-card rounded-lg p-2 shadow-sm">
+                <div class="font-bold text-red-500" id="stat-new">0</div>
+                <div class="text-gray-500">Por Aprender</div>
+            </div>
+            <div class="stat-card rounded-lg p-2 shadow-sm">
+                <div class="font-bold text-yellow-600" id="stat-learning">0</div>
+                <div class="text-gray-500">Repasando</div>
+            </div>
+            <div class="stat-card rounded-lg p-2 shadow-sm">
+                <div class="font-bold text-green-600" id="stat-mastered">0</div>
+                <div class="text-gray-500">Dominadas</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Área Principal de Tarjeta -->
+    <main class="w-full max-w-2xl flex-grow flex flex-col items-center justify-center mb-4 h-80 sm:h-96 relative">
+        
+        <!-- Se permite toggleCard siempre -->
+        <div id="card" class="card-container" onclick="toggleCard()">
+            
+            <!-- CARA FRONTAL: PREGUNTA -->
+            <div class="card-face card-front">
+                <span class="text-xs font-bold tracking-widest text-green-500 uppercase mb-6 bg-green-50 px-3 py-1 rounded-full">Pregunta</span>
+                <h2 id="question-text" class="text-xl sm:text-2xl font-semibold text-center leading-snug overflow-y-auto max-h-60 no-scrollbar px-2">
+                    Cargando...
+                </h2>
+                <div class="mt-auto pt-6 text-center">
+                    <p class="text-sm text-gray-400 italic flex items-center justify-center gap-2">
+                        <i class="fas fa-hand-pointer opacity-50"></i> Toca para ver respuesta
+                    </p>
+                </div>
+            </div>
+
+            <!-- CARA TRASERA: RESPUESTA -->
+            <div class="card-face card-back">
+                <!-- Recordatorio de Pregunta en pequeño -->
+                <div class="w-full border-b border-white border-opacity-20 pb-2 mb-2 text-center">
+                    <p id="question-text-back" class="text-xs sm:text-sm text-green-100 italic px-2 line-clamp-2 opacity-90">
+                        <!-- Aquí se copiará la pregunta -->
+                    </p>
+                </div>
+
+                <span class="text-xs font-bold tracking-widest text-green-200 uppercase mb-2 bg-green-800 bg-opacity-30 px-3 py-1 rounded-full">Respuesta</span>
+                
+                <div id="answer-text" class="text-lg sm:text-xl font-medium text-center leading-relaxed overflow-y-auto max-h-48 no-scrollbar px-4 w-full mb-2">
+                    <!-- Respuesta aquí -->
+                </div>
+                
+                <!-- BOTONES DE CALIFICACIÓN -->
+                <div class="mt-auto w-full pt-2">
+                    <p class="text-xs text-center text-green-100 opacity-80 mb-2">¿Qué tal lo hiciste?</p>
+                    <div class="grid grid-cols-3 gap-2 w-full">
+                        <button onclick="rateCard('hard', event)" class="flex flex-col items-center justify-center bg-red-500 hover:bg-red-600 text-white py-2 rounded-lg transition transform active:scale-95 shadow-lg border-b-4 border-red-700">
+                            <i class="fas fa-times text-lg mb-1"></i>
+                            <span class="text-xs font-bold">Mal / Olvidé</span>
+                        </button>
+                        <button onclick="rateCard('good', event)" class="flex flex-col items-center justify-center bg-yellow-500 hover:bg-yellow-600 text-white py-2 rounded-lg transition transform active:scale-95 shadow-lg border-b-4 border-yellow-700">
+                            <i class="fas fa-minus text-lg mb-1"></i>
+                            <span class="text-xs font-bold">Regular</span>
+                        </button>
+                        <button onclick="rateCard('easy', event)" class="flex flex-col items-center justify-center bg-green-500 hover:bg-green-600 text-white py-2 rounded-lg transition transform active:scale-95 shadow-lg border-b-4 border-green-700">
+                            <i class="fas fa-check text-lg mb-1"></i>
+                            <span class="text-xs font-bold">Perfecta</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- ZONA DE HERRAMIENTAS IA -->
+    <div class="w-full max-w-2xl mb-4 px-1">
+        <div class="grid grid-cols-3 gap-2">
+            <!-- Botón Explicar (Original) -->
+            <button onclick="askAI('explain')" class="btn-ai flex flex-col items-center justify-center p-2 bg-white hover:bg-purple-50 text-purple-700 rounded-xl shadow-sm border border-purple-100">
+                <i class="fas fa-graduation-cap mb-1"></i>
+                <span class="text-xs font-bold">Explicar</span>
+            </button>
+            
+            <!-- Botón Caso Clínico (Nuevo) -->
+            <button onclick="askAI('clinical')" class="btn-ai flex flex-col items-center justify-center p-2 bg-white hover:bg-blue-50 text-blue-700 rounded-xl shadow-sm border border-blue-100">
+                <i class="fas fa-user-md mb-1"></i>
+                <span class="text-xs font-bold">Caso Clínico ✨</span>
+            </button>
+
+            <!-- Botón Pregunta Desafío (Nuevo) -->
+            <button onclick="askAI('quiz')" class="btn-ai flex flex-col items-center justify-center p-2 bg-white hover:bg-orange-50 text-orange-700 rounded-xl shadow-sm border border-orange-100">
+                <i class="fas fa-question-circle mb-1"></i>
+                <span class="text-xs font-bold">Pregunta Test ✨</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Contenedor Respuesta IA -->
+    <div id="ai-response-container" class="w-full max-w-2xl mb-4 hidden px-1">
+        <div class="bg-white rounded-xl shadow-lg border-l-4 border-purple-500 p-4 relative">
+            <button onclick="closeAI()" class="absolute top-2 right-3 text-gray-400 hover:text-gray-600 p-1"><i class="fas fa-times"></i></button>
+            <h3 id="ai-title" class="font-bold text-purple-900 text-sm mb-2 flex items-center gap-2">
+                <i class="fas fa-robot"></i> Respuesta de Gemini
+            </h3>
+            <div id="ai-content" class="text-sm text-gray-700 leading-relaxed font-medium bg-gray-50 p-3 rounded-lg border border-gray-100 max-h-60 overflow-y-auto"></div>
+            <div id="ai-loading" class="hidden py-4 text-center">
+                <i class="fas fa-spinner fa-spin text-purple-500 text-xl"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mensaje de Completado (Oculto por defecto) -->
+    <div id="complete-msg" class="hidden fixed inset-0 bg-green-900 bg-opacity-90 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-8 max-w-sm text-center shadow-2xl">
+            <i class="fas fa-trophy text-yellow-500 text-5xl mb-4"></i>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">¡Sesión al día!</h2>
+            <p class="text-gray-600 mb-6">Has repasado todas las tarjetas pendientes por ahora. ¡Vuelve más tarde para consolidar!</p>
+            <button onclick="document.getElementById('complete-msg').classList.add('hidden')" class="bg-green-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-green-700">Seguir estudiando</button>
+        </div>
+    </div>
+
+    <script type="module">
+        // --- CONFIGURACIÓN IA ---
+        const apiKey = ""; 
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+        window.askAI = async function(mode) {
+            const card = window.currentCard; 
+            
+            if(!card) return;
+            const container = document.getElementById('ai-response-container');
+            const contentDiv = document.getElementById('ai-content');
+            const loadingDiv = document.getElementById('ai-loading');
+            const titleDiv = document.getElementById('ai-title');
+            
+            container.classList.remove('hidden');
+            contentDiv.classList.add('hidden');
+            loadingDiv.classList.remove('hidden');
+
+            let prompt = "";
+            let title = "";
+            let colorClass = "text-purple-900";
+            let borderClass = "border-purple-500";
+
+            // Lógica de Modos
+            if (mode === 'explain') {
+                title = '<i class="fas fa-graduation-cap"></i> Explicación Anatómica';
+                prompt = `Actúa como un profesor de Anatomía Veterinaria. Explica brevemente y de forma técnica el siguiente concepto para un estudiante universitario.
+                Concepto: "${card.q}"
+                Respuesta corta de referencia: "${card.a}"`;
+                colorClass = "text-purple-900";
+                borderClass = "border-purple-500";
+            } 
+            else if (mode === 'clinical') {
+                title = '<i class="fas fa-user-md"></i> Relevancia Clínica';
+                prompt = `Eres un veterinario experto. Explica brevemente una aplicación clínica, patología común o importancia quirúrgica relacionada con esta estructura anatómica. Sé conciso.
+                Estructura/Pregunta: "${card.q}"
+                Contexto: "${card.a}"`;
+                colorClass = "text-blue-900";
+                borderClass = "border-blue-500";
+            }
+            else if (mode === 'quiz') {
+                title = '<i class="fas fa-question-circle"></i> Desafío de Conocimiento';
+                prompt = `Genera una pregunta de opción múltiple (con 3 opciones, indicando cuál es la correcta al final) relacionada con este tema para evaluar si el estudiante entendió el concepto profundamente.
+                Tema: "${card.q}"
+                Información base: "${card.a}"`;
+                colorClass = "text-orange-900";
+                borderClass = "border-orange-500";
+            }
+
+            // Actualizar estilos del contenedor
+            titleDiv.innerHTML = title;
+            titleDiv.className = `font-bold ${colorClass} text-sm mb-2 flex items-center gap-2`;
+            container.querySelector('div').className = `bg-white rounded-xl shadow-lg border-l-4 ${borderClass} p-4 relative`;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const data = await response.json();
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "Sin información disponible.";
+                contentDiv.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+            } catch (e) {
+                contentDiv.textContent = "Error de conexión con la IA.";
+                console.error(e);
+            } finally {
+                loadingDiv.classList.add('hidden');
+                contentDiv.classList.remove('hidden');
+            }
+        };
+    </script>
+
+    <script>
+        // --- DATOS Y ALGORITMO SRS ---
+        const STORAGE_KEY = 'anatomia_progress_v2';
+
+        window.closeAI = function() {
+            const el = document.getElementById('ai-response-container');
+            if(el) el.classList.add('hidden');
+        };
+        
+        // Datos base (200 tarjetas)
+        const rawData = [
+            // UNIDAD I: CABEZA Y CUELLO (55 preguntas)
+            { id: 1, q: "¿Qué huesos componen el esplacnocráneo?", a: "Incisivo, maxilar, nasal, palatino, vómer, lagrimal, cigomático y mandíbula." },
+            { id: 2, q: "¿Qué accidente óseo separa los huesos nasal e incisivo en el equino?", a: "La escotadura nasoincisiva." },
+            { id: 3, q: "¿Qué huesos forman el arco cigomático?", a: "Proceso temporal del cigomático y proceso cigomático del temporal." },
+            { id: 4, q: "¿Qué es la cresta facial y qué huesos la forman?", a: "Relieve óseo lateral palpable en el equino, formado por el maxilar y el cigomático." },
+            { id: 5, q: "¿Qué estructuras forman el paladar óseo?", a: "Procesos palatinos del incisivo y maxilar, y lámina horizontal del palatino." },
+            { id: 6, q: "¿Qué es la cresta pterigoidea?", a: "Relieve óseo en la base del cráneo (esfenoides/pterigoides) para inserción muscular." },
+            { id: 7, q: "¿Qué cartílagos forman los ollares?", a: "El cartílago alar (lámina y cuerno) y el tabique nasal." },
+            { id: 8, q: "¿Qué es el plano nasolabial?", a: "Piel modificada (sin pelos, con glándulas) entre nariz y labio superior en bovinos." },
+            { id: 9, q: "¿Qué es el plano rostral?", a: "La modificación cutánea del hocico del cerdo, sostenida por el hueso rostral." },
+            { id: 10, q: "¿Dónde desemboca el conducto nasolagrimal?", a: "En el vestíbulo nasal (meato ventral), en el suelo del ollar." },
+            { id: 11, q: "¿Qué son las conchas nasales (cornetes)?", a: "Láminas óseas enrolladas (dorsal y ventral) cubiertas de mucosa que calientan el aire." },
+            { id: 12, q: "¿Qué son los meatos nasales?", a: "Espacios entre las conchas: Dorsal (olfatorio), Medio (sinusal) y Ventral (respiratorio)." },
+            { id: 13, q: "¿Qué es el órgano vomeronasal?", a: "Órgano olfatorio accesorio en el suelo nasal (detección de feromonas)." },
+            { id: 14, q: "¿Límites y comunicaciones de los senos paranasales equinos?", a: "Seno frontal y maxilar (rostral/caudal). Comunican con el meato medio (apertura nasomaxilar)." },
+            { id: 15, q: "¿Músculos principales de los labios y mejillas?", a: "Elevador nasolabial, Canino, Buccinador, Orbicular de la boca." },
+            { id: 16, q: "¿Qué son las crestas palatinas?", a: "Relieves transversales en la mucosa del paladar duro." },
+            { id: 17, q: "¿Fórmula dentaria del equino adulto?", a: "2(I3/3 C1/1 P3-4/3 M3/3). Total 40-42." },
+            { id: 18, q: "¿Fórmula dentaria del bovino adulto?", a: "2(I0/4 C0/0 P3/3 M3/3). Total 32 (sin incisivos superiores)." },
+            { id: 19, q: "¿Qué papilas linguales son mecánicas?", a: "Filiformes, Cónicas y Lenticulares." },
+            { id: 20, q: "¿Qué papilas linguales son gustativas?", a: "Fungiformes, Circunvaladas (Valadas) y Foliadas." },
+            { id: 21, q: "¿Partes del aparato hioideo?", a: "Timpanohioides, Estilohioides, Epihioides, Ceratohioides, Basihioides, Tirohioides." },
+            { id: 22, q: "¿Tipo de articulación temporomandibular (ATM)?", a: "Sinovial condilar con disco articular (menisco)." },
+            { id: 23, q: "¿Músculos que cierran la boca (masticación)?", a: "Masetero, Temporal y Pterigoideos (medial y lateral)." },
+            { id: 24, q: "¿Músculo que abre la boca?", a: "Digástrico." },
+            { id: 25, q: "¿Dónde desemboca la glándula parótida?", a: "Vestíbulo bucal, a nivel de molares superiores." },
+            { id: 26, q: "¿Dónde desemboca la glándula mandibular?", a: "Carúncula sublingual (suelo de la boca)." },
+            { id: 27, q: "¿Límites de la orofaringe?", a: "Desde el paladar blando (arcos palatoglosos) hasta la base de la epiglotis." },
+            { id: 28, q: "¿Qué comunican las coanas?", a: "Cavidad nasal con nasofaringe." },
+            { id: 29, q: "¿Qué son los sacos guturales?", a: "Divertículos de las trompas auditivas en la nasofaringe del equino." },
+            { id: 30, q: "¿Cartílagos de la laringe?", a: "Epiglotis, Tiroides, Cricoides y Aritenoides (par)." },
+            { id: 31, q: "¿Qué es la glotis?", a: "El aparato vocal: pliegues vocales + procesos vocales + rima glottidis." },
+            { id: 32, q: "¿Único músculo que abduce (abre) la glotis?", a: "Cricoaritenoideo dorsal." },
+            { id: 33, q: "¿Inervación motora de la laringe?", a: "N. Laríngeo recurrente (todos menos cricotiroideo) y N. Laríngeo craneal (cricotiroideo)." },
+            { id: 34, q: "¿Ramas terminales de la arteria carótida externa?", a: "Arteria Maxilar y Tronco Linguofacial (en equino/bovino)." },
+            { id: 35, q: "¿Cómo se forma la vena yugular externa?", a: "Unión de las venas linguofacial y maxilar." },
+            { id: 36, q: "¿Qué inerva el nervio Trigémino (V)?", a: "Sensibilidad de la cara y motricidad de la masticación." },
+            { id: 37, q: "¿Qué inerva el nervio Facial (VII)?", a: "Músculos de la expresión facial (mímica)." },
+            { id: 38, q: "¿Qué inerva el nervio Hipogloso (XII)?", a: "Músculos motores de la lengua." },
+            { id: 39, q: "¿Qué músculos forman el surco yugular?", a: "Braquiocefálico (dorsal) y Esternocefálico (ventral)." },
+            { id: 40, q: "¿Contenido de la vaina carotídea?", a: "Arteria carótida común, Tronco vagosimpático, Vena yugular interna (si existe)." },
+            { id: 41, q: "¿Qué es el ventrículo laríngeo?", a: "Saco lateral de la mucosa laríngea (presente en equino, canino, cerdo)." },
+            { id: 42, q: "¿Qué es el foramen infraorbitario?", a: "Orificio en el maxilar por donde emerge el nervio infraorbitario (sensitivo)." },
+            { id: 43, q: "¿Qué es el agujero mandibular?", a: "Entrada al canal mandibular en la cara medial de la mandíbula." },
+            { id: 44, q: "¿Dónde se ubica la tonsila palatina?", a: "En la pared lateral de la orofaringe (fosa tonsilar o seno tonsilar)." },
+            { id: 45, q: "¿Función de los músculos faríngeos?", a: "Constricción para propulsar el bolo alimenticio al esófago." },
+            { id: 46, q: "¿Qué es el paladar blando?", a: "Tabique musculomembranoso entre nasofaringe y orofaringe." },
+            { id: 47, q: "¿Qué es el frenillo lingual?", a: "Pliegue de mucosa que une el cuerpo de la lengua al suelo de la boca." },
+            { id: 48, q: "¿Qué diente es el 'colrrillo'?", a: "El diente canino." },
+            { id: 49, q: "¿Qué especie tiene dientes hipsodontos completos?", a: "El equino." },
+            { id: 50, q: "¿Qué arteria irriga la lengua?", a: "Arteria lingual (rama del tronco linguofacial)." },
+            { id: 51, q: "¿Qué nervio da el gusto al tercio caudal de la lengua?", a: "Nervio Glosofaríngeo (IX)." },
+            { id: 52, q: "¿Qué estructura divide las masas laterales del etmoides?", a: "La lámina perpendicular (parte del tabique)." },
+            { id: 53, q: "¿Qué comunica el orificio tubárico?", a: "Nasofaringe con oído medio." },
+            { id: 54, q: "¿Dónde está la carúncula sublingual?", a: "En el suelo de la boca, lateral al frenillo." },
+            { id: 55, q: "¿Qué músculo deprime el labio inferior?", a: "Músculo depresor del labio inferior." },
+
+            // UNIDAD II: TÓRAX (40 preguntas)
+            { id: 56, q: "¿Límite caudal de la cavidad torácica?", a: "El músculo diafragma." },
+            { id: 57, q: "¿Músculos de las paredes lateroventrales del tórax?", a: "Intercostales (externos/internos), Serrato ventral, Pectorales, Recto torácico." },
+            { id: 58, q: "¿Qué arteria irriga la pared torácica ventral?", a: "Arteria torácica interna." },
+            { id: 59, q: "¿Qué nervio inerva al diafragma?", a: "Nervio Frénico." },
+            { id: 60, q: "¿Diferencia entre pleura parietal y visceral?", a: "Parietal: pegada a paredes (costal, mediastínica). Visceral: pegada al pulmón." },
+            { id: 61, q: "¿Qué es el mediastino?", a: "Espacio medio del tórax entre los dos sacos pleurales (contiene corazón)." },
+            { id: 62, q: "¿Qué es el pliegue de la vena cava?", a: "Pliegue de pleura que envuelve a la vena cava caudal (hemitórax derecho)." },
+            { id: 63, q: "¿Qué es el bronquio traqueal y quién lo tiene?", a: "Bronquio para el lóbulo craneal derecho que sale directo de la tráquea (Rumiantes/Cerdo)." },
+            { id: 64, q: "¿Lobulación pulmonar del equino?", a: "Izquierdo: Craneal y Caudal. Derecho: Craneal, Caudal y Accesorio." },
+            { id: 65, q: "¿Qué es el hilio pulmonar?", a: "Área medial donde entran bronquios y vasos (raíz del pulmón)." },
+            { id: 66, q: "¿Qué surcos externos tiene el corazón?", a: "Coronario, Interventricular paraconal (izq) y Subsinusal (der)." },
+            { id: 67, q: "¿Válvula entre atrio y ventrículo derecho?", a: "Tricúspide." },
+            { id: 68, q: "¿Válvula entre atrio y ventrículo izquierdo?", a: "Mitral (bicúspide)." },
+            { id: 69, q: "¿Origen de las arterias coronarias?", a: "Aorta ascendente (senos aórticos)." },
+            { id: 70, q: "¿Qué ramas da el arco aórtico en el equino?", a: "Solo el Tronco Braquiocefálico." },
+            { id: 71, q: "¿Qué ramas da el arco aórtico en el canino?", a: "Tronco Braquiocefálico y Arteria Subclavia Izquierda." },
+            { id: 72, q: "¿Qué vena drena la pared torácica dorsal?", a: "Vena Ácigos." },
+            { id: 73, q: "¿Capas del pericardio?", a: "Fibroso (externo) y Seroso (parietal y visceral/epicardio)." },
+            { id: 74, q: "¿Proyección del corazón en la pared torácica?", a: "Entre la 3ª y 6ª costilla." },
+            { id: 75, q: "¿Qué es la fascia endotorácica?", a: "Tejido conectivo que une la pleura costal a las costillas." },
+            { id: 76, q: "¿Qué es el receso costodiafragmático?", a: "Espacio pleural ventral potencial, importante para expansión pulmonar." },
+            { id: 77, q: "¿Qué es la carina traqueal?", a: "Cresta interna en la bifurcación de la tráquea." },
+            { id: 78, q: "¿Dónde se realiza la auscultación pulmonar?", a: "Triángulo entre borde caudal de la escápula y olecranon hacia caudal." },
+            { id: 79, q: "¿Qué ligamento une el pericardio al esternón?", a: "Ligamento esternopericárdico (frenicopericárdico en perro)." },
+            { id: 80, q: "¿Qué estructura fetal conecta arteria pulmonar y aorta?", a: "Conducto arterioso (ligamento arterioso en adulto)." },
+            { id: 81, q: "¿Qué es el timo y dónde está?", a: "Órgano linfoide en el mediastino craneal (ventral), involuciona con la edad." },
+            { id: 82, q: "¿Partes del esófago torácico?", a: "Cruza el arco aórtico y pasa por el mediastino caudal." },
+            { id: 83, q: "¿Hiatus del diafragma?", a: "Aórtico (dorsal), Esofágico (medio), Foramen de la vena cava (ventral)." },
+            { id: 84, q: "¿Mecánica respiratoria del diafragma?", a: "Se aplana al contraerse (inspiración) aumentando el volumen torácico." },
+            { id: 85, q: "¿Qué son los músculos escalenos?", a: "Músculos inspiradores que fijan las primeras costillas." },
+            { id: 86, q: "¿Qué arteria acompaña al nervio frénico?", a: "Ninguna específica satélite, pero cruza el corazón." },
+            { id: 87, q: "¿Qué es el área de adherencia pulmonar?", a: "Zona donde los lóbulos pulmonares se fusionan (sin fisuras profundas)." },
+            { id: 88, q: "¿Diferencia ácigos en rumiantes vs equino?", a: "Rumiantes tienen ácigos izquierda (y a veces derecha). Equino solo derecha." },
+            { id: 89, q: "¿Qué es la trabécula septomarginal?", a: "Banda muscular conductora en el ventrículo derecho." },
+            { id: 90, q: "¿Dónde está el nodo sinoatrial?", a: "Pared del atrio derecho (marcapasos)." },
+            { id: 91, q: "¿Qué son los músculos papilares?", a: "Proyecciones en los ventrículos donde se anclan las cuerdas tendinosas." },
+            { id: 92, q: "¿Qué arteria irriga el esófago torácico?", a: "Arteria bronco-esofágica." },
+            { id: 93, q: "¿Qué es el conducto torácico?", a: "Principal colector linfático, desemboca en venas craneales." },
+            { id: 94, q: "¿Qué es la escotadura cardíaca pulmonar?", a: "Muesca en los pulmones que deja el corazón expuesto (lado derecho mayor)." },
+            { id: 95, q: "¿Dónde se hace la punción cardíaca?", a: "Lado derecho (4º-5º espacio) o izquierdo, con cuidado." },
+
+            // UNIDAD III: ABDOMEN Y DIGESTIVO (60 preguntas)
+            { id: 96, q: "¿Límites de la cavidad abdominal?", a: "Diafragma (craneal), Pelvis (caudal), Músculos abdominales (ventral), Vértebras lumbares (dorsal)." },
+            { id: 97, q: "¿Músculos de la pared abdominal (capas)?", a: "Oblicuo externo, Oblicuo interno, Transverso, Recto abdominal (ventral)." },
+            { id: 98, q: "¿Qué es la línea alba?", a: "Unión fibrosa media ventral de las aponeurosis abdominales." },
+            { id: 99, q: "¿Qué forma el canal inguinal?", a: "Espacio entre los músculos oblicuos (anillos superficial y profundo)." },
+            { id: 100, q: "¿Qué pasa por el canal inguinal en el macho?", a: "Cordón espermático, músculo cremáster y vasos pudendos." },
+            { id: 101, q: "¿Qué arterias irrigan la pared abdominal?", a: "Epigástricas craneales, caudales, y circunflejas ilíacas." },
+            { id: 102, q: "¿Regiones topográficas del abdomen?", a: "Epigastrio (craneal), Mesogastrio (media), Hipogastrio (caudal)." },
+            { id: 103, q: "¿Qué es el peritoneo?", a: "Serosa que recubre la cavidad (parietal) y vísceras (visceral)." },
+            { id: 104, q: "¿Qué es el omento mayor?", a: "Pliegue peritoneal desde la curvatura mayor del estómago." },
+            { id: 105, q: "¿Partes del estómago simple?", a: "Cardias, Fondo, Cuerpo, Píloro." },
+            { id: 106, q: "¿Qué es el margo plicatus?", a: "Línea divisoria entre mucosa glandular y aglandular en estómago equino." },
+            { id: 107, q: "¿Qué es el torus pilórico?", a: "Protuberancia de cierre en el píloro de rumiantes y cerdos." },
+            { id: 108, q: "¿Compartimentos del estómago rumiante?", a: "Rumen, Retículo, Omaso, Abomaso." },
+            { id: 109, q: "¿Características mucosa del Rumen?", a: "Papilas filiformes (toalla), sin glándulas." },
+            { id: 110, q: "¿Características mucosa del Retículo?", a: "Celdas hexagonales (panal), sin glándulas." },
+            { id: 111, q: "¿Características mucosa del Omaso?", a: "Láminas o librillos con papilas córneas." },
+            { id: 112, q: "¿Cuál es el estómago verdadero (glandular)?", a: "El Abomaso." },
+            { id: 113, q: "¿Qué es el surco reticular?", a: "Canal que lleva leche directo al abomaso en lactantes (gotera esofágica)." },
+            { id: 114, q: "¿Partes del intestino delgado?", a: "Duodeno, Yeyuno, Íleon." },
+            { id: 115, q: "¿Dónde desembocan los conductos biliar y pancreático?", a: "Duodeno descendente (papilas mayor y menor)." },
+            { id: 116, q: "¿Partes del intestino grueso?", a: "Ciego, Colon (Ascendente, Transverso, Descendente), Recto." },
+            { id: 117, q: "¿Características del ciego equino?", a: "Forma de coma gigante (base, cuerpo, vértice), tenias y haustras." },
+            { id: 118, q: "¿Disposición del colon ascendente equino?", a: "Colon Mayor: Doble herradura (Ventral Der->Izq, Dorsal Izq->Der)." },
+            { id: 119, q: "¿Disposición del colon ascendente bovino?", a: "Ansa espiral (giros centrípetos y centrífugos)." },
+            { id: 120, q: "¿Lóbulos del hígado canino?", a: "Lat. Izq, Med. Izq, Cuadrado, Med. Der, Lat. Der, Caudado (papilar y caudado)." },
+            { id: 121, q: "¿Qué especie carece de vesícula biliar?", a: "El equino." },
+            { id: 122, q: "¿Qué arteria irriga el intestino delgado?", a: "Arteria Mesentérica Craneal." },
+            { id: 123, q: "¿Qué arteria irriga el colon descendente?", a: "Arteria Mesentérica Caudal." },
+            { id: 124, q: "¿Qué arteria irriga estómago, hígado y bazo?", a: "Tronco Celíaco." },
+            { id: 125, q: "¿Qué es el ligamento gastroesplénico?", a: "Une el bazo a la curvatura mayor del estómago." },
+            { id: 126, q: "¿Diferencia bazo equino vs canino?", a: "Equino: triangular/guadaña. Canino: forma de bota." },
+            { id: 127, q: "¿Dónde se ubica el riñón derecho?", a: "Más craneal, en contacto con el hígado (fosa renal)." },
+            { id: 128, q: "¿Qué es la vena porta?", a: "Vena que lleva sangre del digestivo al hígado." },
+            { id: 129, q: "¿Qué son las tenias del intestino?", a: "Bandas longitudinales de músculo liso." },
+            { id: 130, q: "¿Qué son las haustras?", a: "Saculaciones formadas por las tenias." },
+            { id: 131, q: "¿Qué es la ampolla rectal?", a: "Dilatación terminal del recto." },
+            { id: 132, q: "¿Qué es el orificio cecocólico?", a: "Comunicación entre ciego y colon." },
+            { id: 133, q: "¿Qué es el pliegue ileocecal?", a: "Une el íleon con el ciego (referencia para encontrar íleon)." },
+            { id: 134, q: "¿Qué es el páncreas de Aselli?", a: "Grupo de linfonódulos mesentéricos reunidos en carnívoros." },
+            { id: 135, q: "¿Qué es el foramen epiploico (Winslow)?", a: "Entrada a la bolsa omental (transcavidad)." },
+            { id: 136, q: "¿Límites del foramen epiploico?", a: "Vena cava caudal (dorsal) y Vena porta (ventral)." },
+            { id: 137, q: "¿Dónde está el hígado en rumiantes?", a: "Desplazado a la derecha por el rumen." },
+            { id: 138, q: "¿Qué es la isla del rumen?", a: "Zona delimitada por el surco longitudinal derecho." },
+            { id: 139, q: "¿Qué es el atrio ruminal?", a: "Saco craneal dorsal del rumen." },
+            { id: 140, q: "¿Qué es el orificio reticuloomasal?", a: "Comunicación entre retículo y omaso." },
+            { id: 141, q: "¿Qué arteria irriga el ciego?", a: "Arteria cecal (rama de la ileocólica/mesentérica craneal)." },
+            { id: 142, q: "¿Qué es el ligamento falciforme?", a: "Vestigio umbilical que une el hígado al suelo y diafragma." },
+            { id: 143, q: "¿Qué es el omento menor?", a: "Pliegue hepatogástrico (hígado a curvatura menor)." },
+            { id: 144, q: "¿Qué es el divertículo gástrico del cerdo?", a: "Saco ciego en el fondo del estómago." },
+            { id: 145, q: "¿Dónde se realiza la abdominocentesis?", a: "Línea alba o paramediana, punto declive." },
+            { id: 146, q: "¿Qué es el tendón prepúbico?", a: "Inserción de los músculos abdominales en el pubis." },
+            { id: 147, q: "¿Nervios de la pared abdominal?", a: "Iliohipogástrico, Ilioinguinal, Genitofemoral." },
+            { id: 148, q: "¿Qué es la flexura sigmoidea duodenal?", a: "Curva del duodeno cerca del páncreas/hígado." },
+            { id: 149, q: "¿Qué es el mesoyeyuno?", a: "El gran mesenterio que sostiene al yeyuno." },
+            { id: 150, q: "¿Qué arteria irriga el recto?", a: "Arteria rectal craneal (mesentérica caudal) y media/caudal (pudenda)." },
+            { id: 151, q: "¿Qué es la flexura pelviana?", a: "Curva estrecha del colon mayor equino (sitio de cólicos)." },
+            { id: 152, q: "¿Qué son los pilares del rumen?", a: "Pliegues musculares internos que dividen los sacos." },
+            { id: 153, q: "¿Qué es el saco ciego ventricular?", a: "Parte aglandular del estómago equino (Saccus cecus)." },
+            { id: 154, q: "¿Qué es la valva ileocecal?", a: "Esfínter que controla paso íleon -> ciego." },
+            { id: 155, q: "¿Qué es el colon menor equino?", a: "El colon descendente (forma bolas de heces)." },
+
+            // UNIDAD IV: GENITOURINARIO Y SNA (45 preguntas)
+            { id: 156, q: "¿Tipo de riñón del bovino?", a: "Lobulado externamente y multipapilar (sin pelvis)." },
+            { id: 157, q: "¿Tipo de riñón del equino?", a: "Liso unipapilar (forma corazón el derecho)." },
+            { id: 158, q: "¿Qué reemplaza a la pelvis renal en bovinos?", a: "Cálices mayores y menores." },
+            { id: 159, q: "¿Qué es la cresta renal?", a: "Fusión de papilas en riñones lisos (perro/equino)." },
+            { id: 160, q: "¿Partes de la vejiga?", a: "Vértice, Cuerpo y Cuello." },
+            { id: 161, q: "¿Qué es el trígono vesical?", a: "Triángulo entre orificios ureterales y uretra." },
+            { id: 162, q: "¿Glándulas sexuales accesorias del macho?", a: "Ampollas, Vesiculares, Próstata, Bulbouretrales." },
+            { id: 163, q: "¿Qué glándula accesoria es única en el perro?", a: "La próstata." },
+            { id: 164, q: "¿Tipo de pene del toro y cerdo?", a: "Fibroelástico (con flexura sigmoidea)." },
+            { id: 165, q: "¿Tipo de pene del equino y perro?", a: "Musculocavernoso (gran erección)." },
+            { id: 166, q: "¿Qué es el colículo seminal?", a: "Prominencia en uretra donde desembocan deferentes/glándulas." },
+            { id: 167, q: "¿Partes del útero?", a: "Cuello (cérvix), Cuerpo y Cuernos." },
+            { id: 168, q: "¿Qué es la fosa de ovulación?", a: "Depresión en el ovario del equino (ovario invertido)." },
+            { id: 169, q: "¿Qué son las carúnculas uterinas?", a: "Sitios de adhesión placentaria en rumiantes." },
+            { id: 170, q: "¿Qué ligamento une los cuernos uterinos?", a: "Ligamento intercornual." },
+            { id: 171, q: "¿Qué es el divertículo suburetral?", a: "Saco ciego bajo la uretra en hembras bovinas/porcinas." },
+            { id: 172, q: "¿Qué es el ligamento ancho?", a: "Pliegue peritoneal que sostiene al útero (mesometrio, etc)." },
+            { id: 173, q: "¿Dónde ocurre la fecundación?", a: "En la ampolla de la trompa uterina." },
+            { id: 174, q: "¿Qué es el proceso vaginal?", a: "Evaginación peritoneal inguinal que cubre el testículo." },
+            { id: 175, q: "¿Músculo que retrae el testículo?", a: "Cremáster." },
+            { id: 176, q: "¿Partes del epidídimo?", a: "Cabeza, Cuerpo, Cola." },
+            { id: 177, q: "¿Qué es el uraco?", a: "Remanente fetal en el vértice de la vejiga." },
+            { id: 178, q: "¿Qué arteria irriga el útero?", a: "Arteria uterina." },
+            { id: 179, q: "¿Qué es el aparato suspensorio de la mama?", a: "Láminas elásticas y fibrosas que sostienen la ubre bovina." },
+            { id: 180, q: "¿Cuántas mamas tiene la vaca?", a: "4 inguinales." },
+            { id: 181, q: "¿Cuántas mamas tiene la yegua?", a: "2 inguinales." },
+            { id: 182, q: "¿Origen del sistema Simpático?", a: "Toracolumbar (T1-L4)." },
+            { id: 183, q: "¿Origen del sistema Parasimpático?", a: "Craneosacro (Pares craneales y Sacro)." },
+            { id: 184, q: "¿Ganglios prevertebrales principales?", a: "Celíaco, Mesentérico Craneal, Mesentérico Caudal." },
+            { id: 185, q: "¿Qué forma el tronco vagosimpático?", a: "Nervio Vago + Simpático cervical (en el cuello)." },
+            { id: 186, q: "¿Qué es el nervio pélvico?", a: "Nervio parasimpático sacro (vejiga/colon/genitales)." },
+            { id: 187, q: "¿Qué es el nervio hipogástrico?", a: "Nervio simpático abdominal." },
+            { id: 188, q: "¿Qué par craneal es el principal parasimpático?", a: "Nervio Vago (X)." },
+            { id: 189, q: "¿Qué es el ganglio estrellado?", a: "Ganglio simpático cervicotorácico." },
+            { id: 190, q: "¿Función del hipotálamo en SNA?", a: "Centro de control superior." },
+            { id: 191, q: "¿Longitud fibras simpáticas?", a: "Preganglionar corta, Postganglionar larga." },
+            { id: 192, q: "¿Longitud fibras parasimpáticas?", a: "Preganglionar larga, Postganglionar corta." },
+            { id: 193, q: "¿Qué es la pelvis renal?", a: "Ensanchamiento del uréter dentro del riñón (falta en bovino)." },
+            { id: 194, q: "¿Qué es el músculo uretral?", a: "Esfínter estriado de la uretra." },
+            { id: 195, q: "¿Qué es el prepucio?", a: "Pliegue cutáneo que cubre el glande." },
+            { id: 196, q: "¿Qué es el anillo prepucial?", a: "Pliegue interno del prepucio equino." },
+            { id: 197, q: "¿Qué arteria irriga el testículo?", a: "Arteria testicular (directa de aorta)." },
+            { id: 198, q: "¿Qué es la bolsa ovárica?", a: "Peritoneo que envuelve al ovario (mesosalpinx/mesovario)." },
+            { id: 199, q: "¿Qué es el clítoris?", a: "Homólogo femenino del pene (raíces, cuerpo, glande)." },
+            { id: 200, q: "¿Qué son los ramos comunicantes?", a: "Conexiones entre nervio espinal y cadena simpática." }
+        ];
+
+        let studyQueue = [];
+        let currentCard = null; // Exponer a window para la IA
+        window.currentCard = null;
+
+        let userProgress = {}; // { id: { interval: 0, nextReview: 0, status: 'new' } }
+
+        // --- SISTEMA SRS (Simplificado) ---
+        function loadProgress() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                userProgress = JSON.parse(stored);
+            } else {
+                userProgress = {};
+                rawData.forEach(card => {
+                    userProgress[card.id] = { interval: 0, nextReview: 0, status: 'new' };
+                });
+            }
+            updateStats();
+        }
+
+        function saveProgress() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(userProgress));
+            updateStats();
+        }
+
+        function getNextCard() {
+            const now = Date.now();
+            
+            // 1. Identificar tarjetas disponibles (vencidas o nuevas)
+            const dueCards = rawData.filter(card => {
+                const prog = userProgress[card.id] || { nextReview: 0 };
+                return prog.nextReview <= now;
+            });
+
+            if (dueCards.length > 0) {
+                // SELECCIÓN TOTALMENTE ALEATORIA
+                // Selecciona cualquier tarjeta disponible al azar, sin importar el orden de la unidad
+                const randomIndex = Math.floor(Math.random() * dueCards.length);
+                return dueCards[randomIndex];
+            } else {
+                return null; // Nada que estudiar por ahora
+            }
+        }
+
+        function updateStats() {
+            let nNew = 0, nLearning = 0, nMastered = 0;
+            Object.values(userProgress).forEach(p => {
+                if (p.status === 'new') nNew++;
+                else if (p.status === 'learning') nLearning++;
+                else if (p.status === 'mastered') nMastered++;
+            });
+            
+            document.getElementById('stat-new').textContent = nNew;
+            document.getElementById('stat-learning').textContent = nLearning;
+            document.getElementById('stat-mastered').textContent = nMastered;
+        }
+
+        // Calificación de Tarjetas
+        window.rateCard = function(rating, event) {
+            event.stopPropagation(); // Evitar flip
+            
+            const cardId = window.currentCard.id;
+            let prog = userProgress[cardId];
+            const now = Date.now();
+            const ONE_MINUTE = 60 * 1000;
+            const ONE_DAY = 24 * 60 * 60 * 1000;
+
+            if (rating === 'hard') {
+                // Error: Repetir en 1 minuto
+                prog.interval = 0;
+                prog.nextReview = now + ONE_MINUTE;
+                prog.status = 'learning';
+            } else if (rating === 'good') {
+                // Regular: Repetir en 10 minutos (si era nueva) o x1.5 intervalo
+                if (prog.interval === 0) prog.interval = 10 * ONE_MINUTE;
+                else prog.interval = Math.floor(prog.interval * 1.5);
+                
+                prog.nextReview = now + prog.interval;
+                prog.status = 'learning';
+            } else if (rating === 'easy') {
+                // Fácil: Repetir mañana o x2.5 intervalo
+                if (prog.interval < ONE_DAY) prog.interval = ONE_DAY;
+                else prog.interval = Math.floor(prog.interval * 2.5);
+                
+                prog.nextReview = now + prog.interval;
+                prog.status = 'mastered';
+            }
+
+            userProgress[cardId] = prog;
+            saveProgress();
+            loadNextCardUI();
+        };
+
+        // UI Logic
+        const cardContainer = document.getElementById('card');
+        const questionEl = document.getElementById('question-text');
+        const answerEl = document.getElementById('answer-text');
+        const questionBackEl = document.getElementById('question-text-back');
+
+        function loadNextCardUI() {
+            window.currentCard = getNextCard();
+            
+            if (!window.currentCard) {
+                // No hay más tarjetas por hoy
+                document.getElementById('complete-msg').classList.remove('hidden');
+                return;
+            }
+
+            // Reset UI
+            cardContainer.classList.remove('show-answer');
+            window.closeAI();
+            
+            // Cargar contenido
+            questionEl.textContent = window.currentCard.q;
+            answerEl.innerHTML = window.currentCard.a;
+            
+            // Cargar pregunta en el dorso
+            questionBackEl.textContent = window.currentCard.q;
+        }
+
+        window.toggleCard = function() {
+            cardContainer.classList.toggle('show-answer');
+        };
+
+        window.resetProgress = function() {
+            if(confirm("¿Estás seguro de querer reiniciar todo tu progreso?")) {
+                localStorage.removeItem(STORAGE_KEY);
+                location.reload();
+            }
+        };
+
+        // Init
+        loadProgress();
+        loadNextCardUI();
+
+    </script>
+</body>
+</html>
+
+
+
